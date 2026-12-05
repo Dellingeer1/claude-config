@@ -1,0 +1,32 @@
+{
+  "name": "claude-config",
+  "owner": {
+    "name": "Dellingeer"
+  },
+  "plugins": [
+    {
+      "name": "commit-guard",
+      "source": "./plugins/commit-guard"
+    },
+    {
+      "name": "db-guard",
+      "source": "./plugins/db-guard"
+    },
+    {
+      "name": "credentials-guard",
+      "source": "./plugins/credentials-guard"
+    },
+    {
+      "name": "no-comments-guard",
+      "source": "./plugins/no-comments-guard"
+    },
+    {
+      "name": "agentes",
+      "source": "./plugins/agentes"
+    },
+    {
+      "name": "obsidian-guard",
+      "source": "./plugins/obsidian-guard"
+    }
+  ]
+}

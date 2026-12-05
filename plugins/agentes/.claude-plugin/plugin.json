@@ -1,0 +1,8 @@
+{
+  "name": "agentes",
+  "version": "0.2.0",
+  "description": "Agentes de desarrollo, documentación y QA, con Claude o delegados a Gemini vía agy",
+  "author": {
+    "name": "Dellingeer"
+  }
+}

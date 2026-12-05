@@ -1,0 +1,8 @@
+{
+  "name": "db-guard",
+  "version": "0.1.0",
+  "description": "Bloquea comandos y herramientas MCP que pueden modificar una base de datos (MongoDB, SQL, Redis); deja pasar las lecturas",
+  "author": {
+    "name": "Dellingeer"
+  }
+}

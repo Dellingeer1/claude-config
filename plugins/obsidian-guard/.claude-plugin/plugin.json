@@ -1,0 +1,20 @@
+{
+  "name": "obsidian-guard",
+  "version": "0.1.0",
+  "description": "Bloquea el acceso de los agentes a las carpetas privadas de una bóveda de Obsidian: solo deja las que lista su AGENTS.md y el diario nunca",
+  "author": { "name": "Dellingeer" },
+  "userConfig": {
+    "diario": {
+      "type": "string",
+      "title": "Carpeta del diario",
+      "description": "Carpeta de la raíz de la bóveda que es privada siempre",
+      "default": "50_journal"
+    },
+    "boveda": {
+      "type": "string",
+      "title": "Ruta de la bóveda",
+      "description": "Vacío: la primera carpeta con .obsidian desde la raíz del proyecto hacia arriba",
+      "default": ""
+    }
+  }
+}

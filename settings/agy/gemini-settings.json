@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": ["command(*)"],
+    "deny": [
+      "command(git commit)", "command(git push)", "command(git reset --hard)", "command(git clean)",
+      "command(git checkout --)", "command(git restore)", "command(git rebase)", "command(git tag)",
+      "command(rm -rf)", "command(rm -fr)", "command(sudo)",
+      "command(npm install)", "command(npm i )", "command(npm publish)", "command(pnpm add)", "command(pnpm install)",
+      "command(yarn add)", "command(pip install)", "command(pip3 install)", "command(uv add)", "command(brew install)",
+      "command(security)", "command(printenv)", "command(env)", "command(gh auth)", "command(git credential)"
+    ]
+  }
+}

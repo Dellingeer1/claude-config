@@ -1,0 +1,68 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "defaultMode": "auto",
+    "allow": [
+      "Bash(agy -p:*)"
+    ],
+    "deny": [
+      "Bash(gh auth token:*)",
+      "Bash(git credential fill:*)",
+      "Bash(security dump-keychain:*)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.config/github-copilot/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/Library/Keychains/**)"
+    ]
+  },
+  "model": "opus",
+  "skillOverrides": {
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:skill-creator": "off",
+    "anthropic-skills:xlsx": "off"
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "node ~/.claude/statusline-usage.mjs",
+    "refreshInterval": 60
+  },
+  "enabledPlugins": {
+    "commit-guard@claude-config": true,
+    "db-guard@claude-config": true,
+    "credentials-guard@claude-config": true,
+    "no-comments-guard@claude-config": true,
+    "agentes@claude-config": true,
+    "postman@claude-plugins-official": true,
+    "frontend-design@claude-plugins-official": true
+  },
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium",
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "low",
+      "autoCompactWindow": 1000000
+    }
+  },
+  "autoUpdatesChannel": "latest",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "dark"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "commit-guard",
+  "version": "0.2.0",
+  "description": "Valida los git commit: formato Conventional Commits, sin coautoría ni atribución a IA, sin --no-verify ni cambios de autor",
+  "author": {
+    "name": "Dellingeer"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "no-comments-guard",
+  "version": "0.1.0",
+  "description": "Rechaza ediciones que agregan comentarios al código",
+  "author": {
+    "name": "Dellingeer"
+  }
+}
