@@ -125,6 +125,21 @@ test('bloquea agentes externos y subagentes aislados', async () => {
   expect(await decide('Agent', { prompt: 'resume 10_publico', description: 'x', subagent_type: 'Explore' })).toBe(undefined)
 })
 
+test('fuera de la bóveda deja usar agentes externos y subagentes aislados', async () => {
+  const P = `${H}/otro`
+  const agy = `agy -p "$(cat /tmp/brief.md)" --settings ~/.claude/agy/gemini-settings.json --output-format json`
+  expect(await decide('Bash', { command: agy }, P)).toBe(undefined)
+  expect(await decide('Bash', { command: `cd "${P}" && ${agy}` }, P)).toBe(undefined)
+  expect(await decide('Bash', { command: `cd ${P} && ${agy}` }, H)).toBe(undefined)
+  expect(await decide('Bash', { command: 'claude -p "resume main.py"' }, P)).toBe(undefined)
+  expect(await decide('Agent', { prompt: 'x', description: 'x', subagent_type: 'Explore', isolation: 'worktree' }, P)).toBe(undefined)
+  expect(await decide('EnterWorktree', {}, P)).toBe(undefined)
+  expect(await decide('Bash', { command: `cd ${V} && ${agy}` }, P)).toMatch(/agente externo/)
+  expect(await decide('Bash', { command: 'agy -p x --add-dir ~/Bovedas/PSG/10_publico' }, P)).toMatch(/agente externo/)
+  expect(await decide('Bash', { command: `agy -p "lee ${V}/20_privado"` }, P)).toMatch(/agente externo/)
+  expect(await decide('Bash', { command: agy }, H)).toMatch(/agente externo/)
+})
+
 test('git no muestra contenido de toda la bóveda', async () => {
   expect(await decide('Bash', { command: 'git log -p' })).toMatch(/git log/)
   expect(await decide('Bash', { command: 'git diff' })).toMatch(/git diff/)

@@ -537,16 +537,30 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
     }
   }
 
+  const sesionEnBoveda = async () => {
+    const [tipo] = await clasificar(cwd)
+    return tipo !== 'fuera' && tipo !== 'ancestro_externo'
+  }
+
+  const agenteAlcanzaBoveda = async (argumentos: string[], base: string, mencionaBoveda: boolean) => {
+    if (mencionaBoveda || (await sesionEnBoveda()) || (await clasificar(base))[0] !== 'fuera') return true
+    for (const argumento of argumentos)
+      for (const [ruta] of await rutasDe(argumento, base)) if ((await clasificar(ruta))[0] !== 'fuera') return true
+    return false
+  }
+
   const revisarBash = async (comando: string) => {
     const texto = norma(comando)
+    const mencionaBoveda = bovedas.some(b => texto.includes(norma(b.ruta)) || texto.includes(norma(b.real)))
     let base = cwd
     const destinosCd = new Set<string>()
     const basesBoveda: string[] = []
     for (const segmento of segmentosDe(tokensSeguros(comando.replace(/\n/g, ' ; ')))) {
       const [programa, indice] = programaDe(segmento)
       const argumentos = segmento.slice(indice + 1)
-      if (AGENTES_EXTERNOS.has(programa) || (programa === 'claude' && argumentos.some(a => a === '-p' || a === '--print')))
-        throw new Bloqueo(agenteExterno(programa))
+      const esAgente =
+        AGENTES_EXTERNOS.has(programa) || (programa === 'claude' && argumentos.some(a => a === '-p' || a === '--print'))
+      if (esAgente && (await agenteAlcanzaBoveda(argumentos, base, mencionaBoveda))) throw new Bloqueo(agenteExterno(programa))
       const [tipoBase, bovedaBase] = await clasificar(base)
       if (tipoBase !== 'fuera' && tipoBase !== 'ancestro_externo') basesBoveda.push(base)
       if (programa === 'git' && tipoBase !== 'fuera' && tipoBase !== 'ancestro_externo') await revisarGit(argumentos, base)
@@ -581,7 +595,6 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
       }
     }
     if (basesBoveda.length) basesBoveda.push(cwd)
-    const mencionaBoveda = bovedas.some(b => texto.includes(norma(b.ruta)) || texto.includes(norma(b.real)))
     const enBoveda = (await revisarTextoLibre(comando, destinosCd)) || basesBoveda.length > 0 || mencionaBoveda
     if (enBoveda) {
       if (new RegExp(`(?<![\\p{L}\\p{N}_-])${escaparRegex(diarioNorma)}(?![\\p{L}\\p{N}_-])`, 'u').test(texto))
@@ -596,7 +609,7 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
 
   try {
     if (esShell) await revisarBash(String(entrada.command ?? ''))
-    else if (aislado || herramienta === 'EnterWorktree') throw new Bloqueo(AISLAMIENTO)
+    else if ((aislado || herramienta === 'EnterWorktree') && (await clasificar(cwd))[0] !== 'fuera') throw new Bloqueo(AISLAMIENTO)
     else if (herramienta === 'Read' || herramienta === 'Write' || herramienta === 'Edit') await revisarArchivo(entrada.file_path)
     else if (herramienta === 'NotebookEdit') await revisarArchivo(entrada.notebook_path)
     else if (herramienta === 'Glob') await revisarGlob()
