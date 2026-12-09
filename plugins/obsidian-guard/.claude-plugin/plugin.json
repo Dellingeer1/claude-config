@@ -1,6 +1,6 @@
 {
   "name": "obsidian-guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Bloquea el acceso de los agentes a las carpetas privadas de una bóveda de Obsidian: solo deja las que lista su AGENTS.md y el diario nunca",
   "author": { "name": "Dellingeer" },
   "userConfig": {

@@ -1,0 +1,8 @@
+{
+  "name": "subagent-guard",
+  "version": "0.1.0",
+  "description": "Impide que los subagentes hagan commits, push, cambios de historial, instalaciones, despliegues o publicaciones: eso queda para la sesión principal",
+  "author": {
+    "name": "Dellingeer"
+  }
+}

@@ -1,7 +1,7 @@
 {
   "name": "no-comments-guard",
-  "version": "0.1.0",
-  "description": "Rechaza ediciones que agregan comentarios al código",
+  "version": "0.2.0",
+  "description": "Rechaza cambios que agregan comentarios al código: Write, Edit, NotebookEdit, escrituras con Bash y lo que deje Gemini vía agy",
   "author": {
     "name": "Dellingeer"
   }

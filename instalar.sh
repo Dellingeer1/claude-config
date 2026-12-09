@@ -44,7 +44,7 @@ fi
 grep -q 'claude-plugins-official' <<<"$marketplaces" || claude plugin marketplace add anthropics/claude-plugins-official
 
 plugins=()
-opcionales=' obsidian-guard '
+opcionales=' obsidian-guard db-guard '
 while IFS= read -r nombre; do
   [[ "$opcionales" == *" $nombre "* ]] || plugins+=("$nombre@claude-config")
 done < <(jq -r '.plugins[].name' "$repo/.claude-plugin/marketplace.json")

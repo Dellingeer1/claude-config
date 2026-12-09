@@ -39,9 +39,10 @@
   },
   "enabledPlugins": {
     "commit-guard@claude-config": true,
-    "db-guard@claude-config": true,
+    "db-guard@claude-config": false,
     "credentials-guard@claude-config": true,
     "no-comments-guard@claude-config": true,
+    "subagent-guard@claude-config": true,
     "agentes@claude-config": true,
     "postman@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true

@@ -29,7 +29,7 @@ export const register: Register = (on, options) => {
         ubicada = { raiz, bovedas }
       }
     } catch {
-      return next(e)
+      return { deny: ERROR }
     }
     if (!ubicada.bovedas.length) return next(e)
 
@@ -67,5 +67,5 @@ export const register: Register = (on, options) => {
       motivo = ERROR
     }
     return motivo ? { deny: motivo } : next(e)
-  }).catch(($, e, next) => next(e))
+  }).catch(($, e, next) => (next.called ? next(e) : { deny: ERROR }))
 }

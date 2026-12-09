@@ -1,7 +1,7 @@
 {
   "name": "commit-guard",
-  "version": "0.2.0",
-  "description": "Valida los git commit: formato Conventional Commits, sin coautoría ni atribución a IA, sin --no-verify ni cambios de autor",
+  "version": "0.3.0",
+  "description": "Valida los git commit con un formato estricto (Conventional Commits, imperativo, sin punto final, largo máximo) y sin coautoría ni atribución a IA; deja gestionar el historial y las ramas remotas",
   "author": {
     "name": "Dellingeer"
   }

@@ -34,6 +34,21 @@ const ENVOLTORIOS = new Set(['sudo', 'env', 'time', 'nohup', 'command', 'exec', 
 const OPERADORES = '&|;()'
 const PATRON_RUTA = /(?:\$\{HOME\}|\$HOME|~|\/)[^\s'"`;|&<>(){}[\],]*/g
 const CAMPOS_DEL_MOTOR = new Set(['tool', 'tool_use_id', 'agentId', 'requestMeta'])
+const AGENTES_EXTERNOS = new Set(['agy', 'gemini', 'codex', 'aider', 'cursor-agent', 'opencode', 'copilot', 'amp', 'goose', 'qwen', 'crush'])
+const GIT_CONTENIDO = new Set(['diff', 'show', 'grep', 'cat-file', 'archive', 'format-patch', 'bundle', 'whatchanged', 'difftool', 'range-diff'])
+const GIT_SIN_RUTAS = new Set(['cat-file', 'archive', 'bundle'])
+const GIT_SOLO_NOMBRES = new Set(['--stat', '--name-only', '--name-status', '--shortstat', '--numstat', '--summary'])
+const esParche = (argumento: string) => /^(?:-p|-u|--patch|--patch-with-stat|--full-diff|-L\S*)$/.test(argumento)
+
+const agenteExterno = (programa: string) =>
+  `obsidian-guard: «${programa}» lanza un agente externo que no pasa por esta guardia y podría entrar a las carpetas ` +
+  'privadas de la bóveda. En esta bóveda no se usan agentes externos: hazlo tú directamente o pídeselo al usuario.'
+const AISLAMIENTO =
+  'obsidian-guard: en una bóveda de Obsidian no se lanzan subagentes aislados (worktree o remoto) ni se crean worktrees: ' +
+  'tendrían una copia de toda la bóveda fuera de esta guardia. Lanza el subagente sin aislamiento.'
+const gitConContenido = (sub: string) =>
+  `obsidian-guard: «git ${sub}» mostraría contenido de toda la bóveda, incluidas las carpetas privadas. ` +
+  'Limítalo con «-- <carpeta permitida>», usa --stat o --name-only, o lee los archivos permitidos directamente.'
 
 const BUSQUEDA_GLOBAL =
   'obsidian-guard: esa búsqueda recorre todo el disco, incluida la bóveda de Obsidian, que es privada salvo ' +
@@ -487,12 +502,38 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
         for (const hijo of await sis.listar(actual)) {
           const [tipoHijo, boveda] = await clasificar(unir(actual, hijo.name))
           if (tipoHijo !== 'bloqueado' && tipoHijo !== 'diario') continue
-          if (new RegExp(`(?:^|[\\s'"(=/])${escaparRegex(norma(hijo.name))}/`).test(texto))
+          if (new RegExp(`(?:^|[\\s'"(=/:@])${escaparRegex(norma(hijo.name))}/`).test(texto))
             throw new Bloqueo(mensaje(tipoHijo, hijo.name, boveda))
         }
         if (tipo === 'raiz') break
         actual = carpetaDe(actual)
       }
+    }
+  }
+
+  const revisarGit = async (argumentos: string[], base: string) => {
+    let i = 0
+    while (i < argumentos.length) {
+      const a = argumentos[i] ?? ''
+      if (a === '-C' || a === '-c') i += 2
+      else if (a.startsWith('-')) i++
+      else break
+    }
+    const sub = argumentos[i] ?? ''
+    const resto = argumentos.slice(i + 1)
+    const muestra =
+      GIT_CONTENIDO.has(sub) ||
+      ((sub === 'log' || sub === 'reflog') && resto.some(esParche)) ||
+      (sub === 'stash' && resto[0] === 'show' && resto.some(esParche))
+    if (!muestra) return
+    if (!GIT_SIN_RUTAS.has(sub) && resto.some(a => GIT_SOLO_NOMBRES.has(a)) && !resto.some(esParche)) return
+    const separador = resto.indexOf('--')
+    const rutas = separador < 0 ? [] : resto.slice(separador + 1)
+    if (GIT_SIN_RUTAS.has(sub) || !rutas.length) throw new Bloqueo(gitConContenido(sub))
+    for (const ruta of rutas) {
+      if (tieneComodin(ruta) || ruta.startsWith(':')) throw new Bloqueo(gitConContenido(sub))
+      const [tipo, boveda] = await clasificar(resolver(ruta, base))
+      exigir(tipo, ruta, boveda, ['fuera', 'permitido'])
     }
   }
 
@@ -504,8 +545,11 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
     for (const segmento of segmentosDe(tokensSeguros(comando.replace(/\n/g, ' ; ')))) {
       const [programa, indice] = programaDe(segmento)
       const argumentos = segmento.slice(indice + 1)
+      if (AGENTES_EXTERNOS.has(programa) || (programa === 'claude' && argumentos.some(a => a === '-p' || a === '--print')))
+        throw new Bloqueo(agenteExterno(programa))
       const [tipoBase, bovedaBase] = await clasificar(base)
       if (tipoBase !== 'fuera' && tipoBase !== 'ancestro_externo') basesBoveda.push(base)
+      if (programa === 'git' && tipoBase !== 'fuera' && tipoBase !== 'ancestro_externo') await revisarGit(argumentos, base)
       if (programa === 'cd' || programa === 'pushd') {
         const destino = argumentos.find(a => !a.startsWith('-')) ?? '~'
         const ruta = resolver(destino, base)
@@ -546,8 +590,13 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
     }
   }
 
+  const esShell =
+    herramienta === 'Bash' || herramienta === 'PowerShell' || (herramienta === 'Monitor' && typeof entrada.command === 'string')
+  const aislado = (herramienta === 'Agent' || herramienta === 'Task') && typeof entrada.isolation === 'string' && entrada.isolation !== ''
+
   try {
-    if (herramienta === 'Bash') await revisarBash(String(entrada.command ?? ''))
+    if (esShell) await revisarBash(String(entrada.command ?? ''))
+    else if (aislado || herramienta === 'EnterWorktree') throw new Bloqueo(AISLAMIENTO)
     else if (herramienta === 'Read' || herramienta === 'Write' || herramienta === 'Edit') await revisarArchivo(entrada.file_path)
     else if (herramienta === 'NotebookEdit') await revisarArchivo(entrada.notebook_path)
     else if (herramienta === 'Glob') await revisarGlob()
@@ -555,9 +604,6 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
     else await revisarGenerico(Object.fromEntries(Object.entries(entrada).filter(([k]) => !CAMPOS_DEL_MOTOR.has(k))))
     return undefined
   } catch (error) {
-    if (error instanceof Bloqueo) return error.message
-    const crudo = norma(JSON.stringify(entrada) + cwd)
-    const mencionaBoveda = bovedas.some(b => crudo.includes(norma(b.ruta)) || crudo.includes(norma(b.real)))
-    return mencionaBoveda || crudo.includes(diarioNorma) ? ERROR : undefined
+    return error instanceof Bloqueo ? error.message : ERROR
   }
 }

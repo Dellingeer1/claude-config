@@ -69,7 +69,7 @@ if ($marketplaces -notmatch 'claude-plugins-official') {
   claude plugin marketplace add anthropics/claude-plugins-official
 }
 
-$opcionales = @('obsidian-guard')
+$opcionales = @('obsidian-guard', 'db-guard')
 $plugins = @((Get-Content (Join-Path $repo '.claude-plugin/marketplace.json') -Raw | ConvertFrom-Json).plugins.name |
   Where-Object { $_ -notin $opcionales } | ForEach-Object { "$_@claude-config" })
 $plugins += 'postman@claude-plugins-official', 'frontend-design@claude-plugins-official'

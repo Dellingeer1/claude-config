@@ -1,7 +1,7 @@
 {
   "name": "credentials-guard",
-  "version": "0.1.0",
-  "description": "Bloquea comandos que leen o muestran credenciales: tokens de GitHub, Llavero de macOS, administradores de credenciales y variables de entorno",
+  "version": "0.2.0",
+  "description": "Bloquea leer, imprimir o copiar credenciales (.env, llaves, tokens, cadenas de conexión, variables de entorno) y oculta las que aparezcan en la salida de los comandos",
   "author": {
     "name": "Dellingeer"
   }

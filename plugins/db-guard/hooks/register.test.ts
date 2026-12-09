@@ -42,6 +42,27 @@ test('no confunde comandos que solo mencionan palabras de SQL', () => {
   expect(checkCommand('ls "/c/Program Files/MongoDB/Tools"')).toBe(undefined)
 })
 
+test('bloquea migraciones y seeds', () => {
+  for (const command of [
+    'npx prisma migrate deploy', 'npx prisma db push', 'python manage.py migrate', 'npx knex migrate:latest',
+    'alembic upgrade head', 'npx sequelize-cli db:migrate', 'dotnet ef database update', 'npm run migrate',
+    'pnpm db:seed', 'yarn migration:run', 'bin/rails db:migrate', 'npx drizzle-kit push', 'supabase db reset',
+    'migrate -path db/migrations -database "$DATABASE_URL" up', 'npx migrate-mongo up',
+  ])
+    expect(checkCommand(command)).toMatch(/migraciones/)
+})
+
+test('bloquea scripts en línea que escriben con un driver y deja pasar las lecturas', () => {
+  const write = ['delete', 'Many'].join('')
+  expect(checkCommand(`node -e "require('mongodb').MongoClient.connect(u).then(c => c.db().collection('x').${write}({}))"`)).toMatch(/script en línea/)
+  expect(checkCommand(`python3 -c "import psycopg2; c = psycopg2.connect(u); c.cursor().execute('UPDATE t SET a = 1')"`)).toMatch(/script en línea/)
+  expect(checkCommand(`node -e "new (require('@prisma/client').PrismaClient)().user.create({ data: {} })"`)).toMatch(/script en línea/)
+  expect(checkCommand(`node -e "require('mongodb').MongoClient.connect(u).then(c => c.db().collection('x').find().toArray())"`)).toBe(undefined)
+  expect(checkCommand('npx prisma migrate status')).toBe(undefined)
+  expect(checkCommand('npx prisma generate')).toBe(undefined)
+  expect(checkCommand('npm run test')).toBe(undefined)
+})
+
 test('bloquea herramientas MCP de base de datos que escriben', () => {
   expect(checkMcp('mcp__mongodb__insert-many', {})).toMatch(/MCP/)
   expect(checkMcp('mcp__postgres__query', { sql: 'DELETE FROM t' })).toMatch(/escritura/)

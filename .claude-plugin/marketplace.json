@@ -21,6 +21,10 @@
       "source": "./plugins/no-comments-guard"
     },
     {
+      "name": "subagent-guard",
+      "source": "./plugins/subagent-guard"
+    },
+    {
       "name": "agentes",
       "source": "./plugins/agentes"
     },
