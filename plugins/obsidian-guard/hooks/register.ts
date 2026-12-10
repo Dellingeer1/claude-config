@@ -54,6 +54,9 @@ export const register: Register = (on, options) => {
         )
       },
       leer: ruta => $.fs.read(ruta).catch(() => undefined),
+      escribir: async (ruta, texto) => {
+        await $.fs.write(ruta, texto)
+      },
     }
 
     let motivo: string | undefined

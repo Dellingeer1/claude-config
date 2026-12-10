@@ -16,6 +16,7 @@ const ARCHIVOS: Record<string, string> = {
   [`${V}/50_journal/hoy.md`]: '',
   [`${H}/otro/main.py`]: '',
 }
+const ESCRITOS: Record<string, string> = {}
 const CARPETAS = new Set<string>(['/'])
 for (const archivo of Object.keys(ARCHIVOS)) {
   for (let i = archivo.indexOf('/', 1); i > 0; i = archivo.indexOf('/', i + 1)) CARPETAS.add(archivo.slice(0, i))
@@ -33,6 +34,9 @@ const sis: Sistema = {
     return [...nombres].map(name => ({ name, isDir: CARPETAS.has(prefijo + name) }))
   },
   leer: async r => ARCHIVOS[r],
+  escribir: async (r, texto) => {
+    ESCRITOS[r] = texto
+  },
 }
 
 const decide = (herramienta: string, entrada: Record<string, unknown>, cwd = V) =>
@@ -116,8 +120,8 @@ test('Monitor y PowerShell se revisan como Bash', async () => {
 })
 
 test('bloquea agentes externos y subagentes aislados', async () => {
-  expect(await decide('Bash', { command: 'agy -p "resume 10_publico"' })).toMatch(/agente externo/)
-  expect(await decide('Bash', { command: 'cd /tmp && agy -p "$(cat brief.md)"' })).toMatch(/agente externo/)
+  expect(await decide('Bash', { command: 'agy -p "resume 10_publico"' })).toMatch(/Gemini \(agy\)/)
+  expect(await decide('Bash', { command: 'cd /tmp && agy -p "$(cat brief.md)"' })).toMatch(/Gemini \(agy\)/)
   expect(await decide('Bash', { command: 'codex exec "lee todo"' })).toMatch(/agente externo/)
   expect(await decide('Bash', { command: 'claude -p "lee el diario"' })).toMatch(/agente externo/)
   expect(await decide('Agent', { prompt: 'x', description: 'x', subagent_type: 'Explore', isolation: 'worktree' })).toMatch(/aislados/)
@@ -134,10 +138,10 @@ test('fuera de la bóveda deja usar agentes externos y subagentes aislados', asy
   expect(await decide('Bash', { command: 'claude -p "resume main.py"' }, P)).toBe(undefined)
   expect(await decide('Agent', { prompt: 'x', description: 'x', subagent_type: 'Explore', isolation: 'worktree' }, P)).toBe(undefined)
   expect(await decide('EnterWorktree', {}, P)).toBe(undefined)
-  expect(await decide('Bash', { command: `cd ${V} && ${agy}` }, P)).toMatch(/agente externo/)
-  expect(await decide('Bash', { command: 'agy -p x --add-dir ~/Bovedas/PSG/10_publico' }, P)).toMatch(/agente externo/)
-  expect(await decide('Bash', { command: `agy -p "lee ${V}/20_privado"` }, P)).toMatch(/agente externo/)
-  expect(await decide('Bash', { command: agy }, H)).toMatch(/agente externo/)
+  expect(await decide('Bash', { command: `cd ${V} && ${agy}` }, P)).toMatch(/Gemini \(agy\)/)
+  expect(await decide('Bash', { command: 'agy -p x --add-dir ~/Bovedas/PSG/10_publico' }, P)).toMatch(/Gemini \(agy\)/)
+  expect(await decide('Bash', { command: `agy -p "lee ${V}/20_privado"` }, P)).toMatch(/Gemini \(agy\)/)
+  expect(await decide('Bash', { command: agy }, H)).toMatch(/Gemini \(agy\)/)
 })
 
 test('git no muestra contenido de toda la bóveda', async () => {
@@ -187,4 +191,32 @@ test('el hook bloquea a la sesión principal y a los subagentes', async ($, on) 
   expect(subagenteBash.deny).toMatch(/fuera de las carpetas/)
   const permitido = await $.tool.call({ tool: 'Read', file_path: `${V}/10_publico/nota.md`, agentId: 'a1' })
   expect(permitido.deny).toBe(undefined)
+})
+
+test('Gemini trabaja en la bóveda solo con las restricciones de la bóveda', async () => {
+  const ajustes = `${H}/.claude/agy/obsidian-guard.json`
+  ARCHIVOS[`${H}/.claude/agy/gemini-settings.json`] = '{"permissions":{"allow":["command(*)"],"deny":["command(git push)"]}}'
+  const agy = (extra: string) => `cd ${V}/10_publico && agy -p "$(cat /tmp/brief.md)" --model m ${extra}`
+  const bien = '--mode accept-edits --sandbox --settings ~/.claude/agy/obsidian-guard.json --output-format json'
+  expect(await decide('Bash', { command: agy(bien) })).toBe(undefined)
+  const generado = JSON.parse(ESCRITOS[ajustes] ?? '{}')
+  expect(generado.permissions.allow).toEqual(['command(*)'])
+  expect(generado.permissions.deny).toContain('command(git push)')
+  expect(generado.permissions.deny).toContain(`read_file(${V}/20_privado)`)
+  expect(generado.permissions.deny).toContain(`read_file(${V}/50_journal)`)
+  expect(generado.permissions.deny).toContain(`read_file(${V}/30_proyectos/cerrado)`)
+  expect(generado.permissions.deny).toContain(`read_file(${V}/.obsidian/workspace.json)`)
+  expect(generado.permissions.deny).toContain(`write_file(${V}/AGENTS.md)`)
+  expect(generado.permissions.deny).not.toContain(`read_file(${V}/10_publico)`)
+  expect(generado.permissions.deny).not.toContain(`read_file(${V}/30_proyectos)`)
+  expect(generado.permissions.deny).not.toContain(`read_file(${V}/30_proyectos/abierto)`)
+  expect(generado.permissions.deny).not.toContain(`read_file(${V}/AGENTS.md)`)
+  expect(await decide('Bash', { command: `cd ${H}/otro && agy -p x ${bien}` })).toBe(undefined)
+  expect(await decide('Bash', { command: agy('--mode accept-edits --sandbox --settings ~/.claude/agy/gemini-settings.json') })).toMatch(/obsidian-guard.json/)
+  expect(await decide('Bash', { command: agy('--mode accept-edits --settings ~/.claude/agy/obsidian-guard.json') })).toMatch(/--sandbox/)
+  expect(await decide('Bash', { command: agy('--sandbox --settings ~/.claude/agy/obsidian-guard.json') })).toMatch(/accept-edits/)
+  expect(await decide('Bash', { command: agy(`${bien} --dangerously-skip-permissions`) })).toMatch(/dangerously/)
+  expect(await decide('Bash', { command: `cd ${V}/10_publico && agy plugin install x` })).toMatch(/-p/)
+  expect(await decide('Bash', { command: `cd ${V}/20_privado && agy -p x ${bien}` })).toMatch(/fuera de las carpetas/)
+  expect(await decide('Bash', { command: `cd ${V}/10_publico && codex exec x` })).toMatch(/agente externo/)
 })

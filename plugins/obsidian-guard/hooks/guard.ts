@@ -7,6 +7,7 @@ export type Sistema = {
   rutaReal(ruta: string): Promise<string>
   listar(ruta: string): Promise<EntradaCarpeta[]>
   leer(ruta: string): Promise<string | undefined>
+  escribir(ruta: string, texto: string): Promise<void>
 }
 
 type Permitida = [original: string, normalizada: string]
@@ -42,7 +43,17 @@ const esParche = (argumento: string) => /^(?:-p|-u|--patch|--patch-with-stat|--f
 
 const agenteExterno = (programa: string) =>
   `obsidian-guard: «${programa}» lanza un agente externo que no pasa por esta guardia y podría entrar a las carpetas ` +
-  'privadas de la bóveda. En esta bóveda no se usan agentes externos: hazlo tú directamente o pídeselo al usuario.'
+  'privadas de la bóveda. En esta bóveda el único agente externo permitido es Gemini (agy), lanzado con las ' +
+  `restricciones de la bóveda (--sandbox, --mode accept-edits y --settings ${AJUSTES_AGY}); si no, hazlo tú directamente.`
+export const AJUSTES_AGY = '~/.claude/agy/obsidian-guard.json'
+const AJUSTES_AGY_BASE = '~/.claude/agy/gemini-settings.json'
+const MODOS_AGY = new Set(['accept-edits', 'plan'])
+const FLAGS_AGY_PROHIBIDOS = new Set(['--dangerously-skip-permissions', '--remote-agent', '--remote-control'])
+const agyMalLanzado = (falta: string) =>
+  `obsidian-guard: Gemini (agy) solo puede trabajar con la bóveda si se lanza con sus restricciones: ${falta}. ` +
+  `Lánzalo así: agy -p "<prompt>" --mode accept-edits --sandbox --settings ${AJUSTES_AGY} [--model …]. ` +
+  `La guardia genera ese archivo con las reglas de gemini-settings.json más el bloqueo de lectura y escritura de las ` +
+  'carpetas privadas de la bóveda y del diario, y el sandbox de agy las aplica también a su terminal.'
 const AISLAMIENTO =
   'obsidian-guard: en una bóveda de Obsidian no se lanzan subagentes aislados (worktree o remoto) ni se crean worktrees: ' +
   'tendrían una copia de toda la bóveda fuera de esta guardia. Lanza el subagente sin aislamiento.'
@@ -542,6 +553,58 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
     return tipo !== 'fuera' && tipo !== 'ancestro_externo'
   }
 
+  const rutasPrivadas = async () => {
+    const lectura = new Set<string>()
+    const escritura = new Set<string>()
+    const agregar = async (destino: Set<string>, ruta: string) => {
+      destino.add(ruta)
+      destino.add(await sis.rutaReal(ruta))
+    }
+    const recorrer = async (carpeta: string) => {
+      for (const hijo of await sis.listar(carpeta)) {
+        const ruta = unir(carpeta, hijo.name)
+        const [tipo] = await clasificar(ruta)
+        if (tipo === 'ancestro_interno' && hijo.isDir) await recorrer(ruta)
+        else if (tipo !== 'permitido') await agregar(lectura, ruta)
+      }
+    }
+    for (const boveda of bovedas) {
+      await recorrer(boveda.ruta)
+      for (const archivo of OBSIDIAN_PRIVADOS) await agregar(lectura, unir(boveda.ruta, archivo))
+      for (const hijo of await sis.listar(boveda.ruta))
+        if (ARCHIVOS_RAIZ.has(norma(hijo.name))) await agregar(escritura, unir(boveda.ruta, hijo.name))
+      for (const archivo of ['AGENTS.md', 'CLAUDE.md']) await agregar(escritura, unir(boveda.ruta, archivo))
+    }
+    return { lectura: [...lectura].sort(), escritura: [...new Set([...lectura, ...escritura])].sort() }
+  }
+
+  const prepararAgy = async (argumentos: string[], base: string) => {
+    const valor = (flag: string) => {
+      const i = argumentos.findIndex(a => a === flag || a.startsWith(`${flag}=`))
+      if (i < 0) return undefined
+      const a = argumentos[i] ?? ''
+      return a.includes('=') ? a.slice(a.indexOf('=') + 1) : argumentos[i + 1]
+    }
+    if (!argumentos.some(a => ['-p', '--print', '--prompt'].includes(a) || a.startsWith('--print=') || a.startsWith('--prompt=')))
+      throw new Bloqueo(agyMalLanzado('solo en modo no interactivo (-p)'))
+    const prohibido = argumentos.find(a => FLAGS_AGY_PROHIBIDOS.has(a.split('=')[0] ?? ''))
+    if (prohibido) throw new Bloqueo(agyMalLanzado(`sin ${prohibido}`))
+    if (!argumentos.includes('--sandbox')) throw new Bloqueo(agyMalLanzado('falta --sandbox'))
+    if (!MODOS_AGY.has(valor('--mode') ?? '')) throw new Bloqueo(agyMalLanzado('falta --mode accept-edits (o plan)'))
+    const ajustes = valor('--settings')
+    const destino = resolver(AJUSTES_AGY, base)
+    if (!ajustes || resolver(ajustes, base) !== destino) throw new Bloqueo(agyMalLanzado(`falta --settings ${AJUSTES_AGY}`))
+    let ajustesBase: Record<string, unknown> = {}
+    const textoBase = await sis.leer(resolver(AJUSTES_AGY_BASE, base))
+    if (textoBase) ajustesBase = JSON.parse(textoBase) as Record<string, unknown>
+    const permisos = (ajustesBase.permissions ?? {}) as Record<string, unknown>
+    const negados = Array.isArray(permisos.deny) ? (permisos.deny as string[]) : []
+    const { lectura, escritura } = await rutasPrivadas()
+    const reglas = [...lectura.map(r => `read_file(${r})`), ...escritura.map(r => `write_file(${r})`)]
+    const ajustesFinales = { ...ajustesBase, permissions: { ...permisos, deny: [...negados, ...reglas] } }
+    await sis.escribir(destino, `${JSON.stringify(ajustesFinales, null, 2)}\n`)
+  }
+
   const agenteAlcanzaBoveda = async (argumentos: string[], base: string, mencionaBoveda: boolean) => {
     if (mencionaBoveda || (await sesionEnBoveda()) || (await clasificar(base))[0] !== 'fuera') return true
     for (const argumento of argumentos)
@@ -560,7 +623,10 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
       const argumentos = segmento.slice(indice + 1)
       const esAgente =
         AGENTES_EXTERNOS.has(programa) || (programa === 'claude' && argumentos.some(a => a === '-p' || a === '--print'))
-      if (esAgente && (await agenteAlcanzaBoveda(argumentos, base, mencionaBoveda))) throw new Bloqueo(agenteExterno(programa))
+      if (esAgente && (await agenteAlcanzaBoveda(argumentos, base, mencionaBoveda))) {
+        if (programa !== 'agy') throw new Bloqueo(agenteExterno(programa))
+        await prepararAgy(argumentos, base)
+      }
       const [tipoBase, bovedaBase] = await clasificar(base)
       if (tipoBase !== 'fuera' && tipoBase !== 'ancestro_externo') basesBoveda.push(base)
       if (programa === 'git' && tipoBase !== 'fuera' && tipoBase !== 'ancestro_externo') await revisarGit(argumentos, base)
@@ -599,7 +665,14 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
     if (enBoveda) {
       if (new RegExp(`(?<![\\p{L}\\p{N}_-])${escaparRegex(diarioNorma)}(?![\\p{L}\\p{N}_-])`, 'u').test(texto))
         throw new Bloqueo(mensaje('diario', diario, bovedas[0]))
-      await revisarComponentes(texto, basesBoveda.length ? basesBoveda : [cwd])
+      let textoInterno = texto
+      for (const coincidencia of comando.matchAll(PATRON_RUTA)) {
+        const inicio = coincidencia.index ?? 0
+        if (!/^(?:~|\$)/.test(coincidencia[0]) && inicio > 0 && !/[\s'"=(:@]/.test(comando[inicio - 1] ?? '')) continue
+        const [tipo] = await clasificar(resolver(recortar(coincidencia[0], '.:', 'derecha'), cwd))
+        if (tipo === 'fuera') textoInterno = textoInterno.split(norma(coincidencia[0])).join(' ')
+      }
+      await revisarComponentes(textoInterno, basesBoveda.length ? basesBoveda : [cwd])
     }
   }
 

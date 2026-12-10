@@ -91,7 +91,8 @@ El diario (opción `diario`, por defecto `50_journal`) es privado siempre, aunqu
 
 La guardia revisa a la sesión principal y a los subagentes por igual, en `Read`, `Write`, `Edit`, `Glob`, `Grep`, Bash, PowerShell, `Monitor` y las herramientas MCP. Además, dentro de la bóveda:
 
-- bloquea los agentes externos (`agy`, `gemini`, `codex`, `aider`, `claude -p` y otros), porque no pasan por la guardia;
+- deja trabajar a Gemini (`agy`) con la bóveda solo si se lanza con `-p`, `--sandbox`, `--mode accept-edits` (o `plan`) y `--settings ~/.claude/agy/obsidian-guard.json`. La guardia genera ese archivo antes de cada lanzamiento: copia las reglas de `gemini-settings.json` y agrega `read_file` y `write_file` negados para cada carpeta privada, el diario y los archivos privados de `.obsidian`, y `write_file` negado para `AGENTS.md` y `CLAUDE.md`. El sandbox de agy aplica esas reglas también a los comandos de su terminal;
+- bloquea los demás agentes externos (`gemini`, `codex`, `aider`, `claude -p` y otros), porque no pasan por la guardia;
 - bloquea los subagentes aislados (`worktree` o remoto) y `EnterWorktree`;
 - bloquea los comandos de git que muestran contenido de todo el repositorio (`git diff`, `git show`, `git log -p`, `git grep`…) salvo que se limiten a carpetas permitidas con `-- <carpeta>` o usen `--stat`/`--name-only`;
 - si no puede revisar una acción, la bloquea.

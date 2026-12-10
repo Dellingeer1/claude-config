@@ -35,6 +35,8 @@ Quien te lanza te da:
      [--conversation <conversation_id>]
    ```
 
+   Si `<directorio>` o la sesión están dentro de una bóveda de Obsidian, usa `--settings ~/.claude/agy/obsidian-guard.json` en lugar de `gemini-settings.json` y mantén `--sandbox` y `--mode accept-edits`: obsidian-guard genera ese archivo con las mismas reglas más el bloqueo de las carpetas privadas de la bóveda, y sin él no deja lanzar a Gemini. Si aun así lo bloquea, no busques otra forma de lanzarlo: reporta el mensaje de la guardia.
+
 3. Después, si el directorio es un repo git, ejecuta `git status --short` y `git diff --stat`.
 
 4. Borra el archivo temporal del prompt.
