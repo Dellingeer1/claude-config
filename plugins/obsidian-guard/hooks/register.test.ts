@@ -200,7 +200,12 @@ test('Gemini trabaja en la bóveda solo con las restricciones de la bóveda', as
   const bien = '--mode accept-edits --sandbox --settings ~/.claude/agy/obsidian-guard.json --output-format json'
   expect(await decide('Bash', { command: agy(bien) })).toBe(undefined)
   const generado = JSON.parse(ESCRITOS[ajustes] ?? '{}')
-  expect(generado.permissions.allow).toEqual(['command(*)'])
+  expect(generado.permissions.allow).toContain('command(*)')
+  expect(generado.permissions.allow).toContain(`read_file(${V}/10_publico)`)
+  expect(generado.permissions.allow).toContain(`write_file(${V}/30_proyectos/abierto)`)
+  expect(generado.permissions.allow).toContain(`read_file(${V}/AGENTS.md)`)
+  expect(generado.permissions.allow).not.toContain(`write_file(${V}/AGENTS.md)`)
+  expect(generado.permissions.allow.join()).not.toMatch(/20_privado|50_journal/)
   expect(generado.permissions.deny).toContain('command(git push)')
   expect(generado.permissions.deny).toContain(`read_file(${V}/20_privado)`)
   expect(generado.permissions.deny).toContain(`read_file(${V}/50_journal)`)

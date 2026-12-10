@@ -575,7 +575,18 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
         if (ARCHIVOS_RAIZ.has(norma(hijo.name))) await agregar(escritura, unir(boveda.ruta, hijo.name))
       for (const archivo of ['AGENTS.md', 'CLAUDE.md']) await agregar(escritura, unir(boveda.ruta, archivo))
     }
-    return { lectura: [...lectura].sort(), escritura: [...new Set([...lectura, ...escritura])].sort() }
+    const permitidas = new Set<string>()
+    for (const boveda of bovedas) {
+      for (const [original] of boveda.permitidas) await agregar(permitidas, unir(boveda.ruta, recortar(original, '/')))
+    }
+    const raiz = new Set<string>()
+    for (const boveda of bovedas) for (const archivo of ['AGENTS.md', 'CLAUDE.md']) await agregar(raiz, unir(boveda.ruta, archivo))
+    return {
+      lectura: [...lectura].sort(),
+      escritura: [...new Set([...lectura, ...escritura])].sort(),
+      permitidas: [...permitidas].sort(),
+      raiz: [...raiz].sort(),
+    }
   }
 
   const prepararAgy = async (argumentos: string[], base: string) => {
@@ -599,9 +610,17 @@ export async function revisar(r: Revision, herramienta: string, entrada: Record<
     if (textoBase) ajustesBase = JSON.parse(textoBase) as Record<string, unknown>
     const permisos = (ajustesBase.permissions ?? {}) as Record<string, unknown>
     const negados = Array.isArray(permisos.deny) ? (permisos.deny as string[]) : []
-    const { lectura, escritura } = await rutasPrivadas()
+    const permitidos = Array.isArray(permisos.allow) ? (permisos.allow as string[]) : []
+    const { lectura, escritura, permitidas, raiz } = await rutasPrivadas()
     const reglas = [...lectura.map(r => `read_file(${r})`), ...escritura.map(r => `write_file(${r})`)]
-    const ajustesFinales = { ...ajustesBase, permissions: { ...permisos, deny: [...negados, ...reglas] } }
+    const acceso = [
+      ...permitidas.flatMap(r => [`read_file(${r})`, `write_file(${r})`]),
+      ...raiz.map(r => `read_file(${r})`),
+    ]
+    const ajustesFinales = {
+      ...ajustesBase,
+      permissions: { ...permisos, allow: [...permitidos, ...acceso], deny: [...negados, ...reglas] },
+    }
     await sis.escribir(destino, `${JSON.stringify(ajustesFinales, null, 2)}\n`)
   }
 
