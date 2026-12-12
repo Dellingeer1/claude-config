@@ -12,7 +12,7 @@ Configuración estándar de Claude Code para usar la misma en todos los equipos.
 | `plugins/subagent-guard` | Hook que impide a los subagentes hacer commits, push, cambios de historial o de ramas, instalaciones, despliegues, publicaciones, `sudo` y `rm -rf`. La sesión principal no tiene esa restricción |
 | `plugins/db-guard` | Hook opcional por proyecto que bloquea comandos, migraciones, scripts en línea y herramientas MCP que pueden modificar una base de datos (MongoDB, SQL, Redis); deja pasar las lecturas. No lo instala el instalador; ver más abajo |
 | `plugins/obsidian-guard` | Hook opcional para bóvedas de Obsidian: los agentes y subagentes solo entran a las carpetas que lista el `AGENTS.md` de la bóveda, y nunca al diario. No lo instala el instalador; ver más abajo |
-| `plugins/agentes` | Agentes `claude-dev`, `claude-docs`, `claude-qa` y sus equivalentes `gemini-dev`, `gemini-docs`, `gemini-qa`, que delegan en Gemini vía `agy` |
+| `plugins/agentes` | Suite principal: `gemini-dev`, `gemini-docs`, `gemini-qa` (delegan en Gemini vía `agy`) y `claude-dev` como dev de respaldo. Fuera de la suite, de reserva: `reserva-claude-docs` y `reserva-claude-qa` |
 | `settings/` | `settings.json` base, `CLAUDE.md` global, la status line y `agy/gemini-settings.json` (permisos de Gemini para los agentes `gemini-*`) |
 | `.claude-plugin/marketplace.json` | Hace del repositorio un marketplace de plugins llamado `claude-config` |
 

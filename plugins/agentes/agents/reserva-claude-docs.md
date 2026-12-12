@@ -1,6 +1,6 @@
 ---
-name: claude-docs
-description: Documentación. Redacta y actualiza la documentación del proyecto (README, docs/, guías) a partir del código y de los cambios recientes, verificando cada dato contra el código. Usar para documentar un cambio o revisar que la documentación esté al día. No toca código.
+name: reserva-claude-docs
+description: Reserva, fuera de la suite principal. Documentación. Redacta y actualiza la documentación del proyecto (README, docs/, guías) a partir del código y de los cambios recientes, verificando cada dato contra el código. Usar para documentar un cambio o revisar que la documentación esté al día. No toca código.
 tools: Bash, Read, Write, Edit, Grep, Glob
 model: haiku
 effort: high
