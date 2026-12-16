@@ -36,11 +36,8 @@ copiar_con_respaldo "$repo/settings/agy/gemini-settings.json" "$claude_dir/agy/g
 echo 'Status line, CLAUDE.md y configuración de agy copiados.'
 
 marketplaces="$(claude plugin marketplace list 2>/dev/null || true)"
-if grep -q 'claude-config' <<<"$marketplaces"; then
-  claude plugin marketplace update claude-config
-else
-  claude plugin marketplace add "$repo"
-fi
+claude plugin marketplace add "$repo"
+claude plugin marketplace update claude-config
 grep -q 'claude-plugins-official' <<<"$marketplaces" || claude plugin marketplace add anthropics/claude-plugins-official
 
 plugins=()

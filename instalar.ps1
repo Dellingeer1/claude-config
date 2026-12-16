@@ -59,11 +59,8 @@ Copy-ConRespaldo (Join-Path $repo 'settings/agy/gemini-settings.json') (Join-Pat
 Write-Host 'CLAUDE.md global y configuración de agy copiados.'
 
 $marketplaces = claude plugin marketplace list 2>$null | Out-String
-if ($marketplaces -match 'claude-config') {
-  claude plugin marketplace update claude-config
-} else {
-  claude plugin marketplace add $repo
-}
+claude plugin marketplace add $repo
+claude plugin marketplace update claude-config
 
 if ($marketplaces -notmatch 'claude-plugins-official') {
   claude plugin marketplace add anthropics/claude-plugins-official
